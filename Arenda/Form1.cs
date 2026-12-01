@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Data;
+using System.Data.OleDb;
 using System.Windows.Forms;
 
 namespace Arenda
@@ -13,11 +14,25 @@ namespace Arenda
 
         private void Form1_Load(object sender, EventArgs e)
         {
+            // TODO: данная строка кода позволяет загрузить данные в таблицу "bDDataSet.Users". При необходимости она может быть перемещена или удалена.
+            this.usersTableAdapter.Fill(this.bDDataSet.Users);
             // Загружаем данные из базы во все 3 таблицы
             this.rentalsTableAdapter.Fill(this.bDDataSet.Rentals);
             this.clientsTableAdapter.Fill(this.bDDataSet.Clients);
             this.carsTableAdapter.Fill(this.bDDataSet.Cars);
         }
+            private void LoadUsers()
+        {
+            string connStr = @"Provider=Microsoft.ACE.OLEDB.12.0;Data Source=..\..\..\BD.accdb;";
+            using (OleDbConnection conn = new OleDbConnection(connStr))
+            {
+                OleDbDataAdapter adapter = new OleDbDataAdapter("SELECT UserID, Login, Password, Role FROM [Users]", conn);
+                DataTable dt = new DataTable();
+                adapter.Fill(dt);
+                dataGridView4.DataSource = dt;
+            }
+        }
+        
 
         // ==================== АВТОМОБИЛИ (Cars) ====================
 
@@ -256,6 +271,58 @@ namespace Arenda
                     this.bDDataSet.Rentals.RejectChanges();
                     MessageBox.Show("Ошибка при удалении: " + ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
+            }
+        }
+
+        private void button10_Click(object sender, EventArgs e)
+        {
+            string connStr = @"Provider=Microsoft.ACE.OLEDB.12.0;Data Source=..\..\..\BD.accdb;";
+            string search = textBox4.Text.Trim(); // Замените textBox4 на имя поля рядом с кнопкой "Найти"
+
+            using (OleDbConnection conn = new OleDbConnection(connStr))
+            {
+                string query = "SELECT UserID, Login, Password, Role FROM [Users] WHERE [Login] LIKE ?";
+                OleDbDataAdapter adapter = new OleDbDataAdapter(query, conn);
+                adapter.SelectCommand.Parameters.AddWithValue("@p1", "%" + search + "%");
+
+                DataTable dt = new DataTable();
+                adapter.Fill(dt);
+                dataGridView4.DataSource = dt;
+            }
+        }
+
+        private void button11_Click(object sender, EventArgs e)
+        {
+            Form8 addUserForm = new Form8();
+            if (addUserForm.ShowDialog() == DialogResult.OK)
+            {
+                LoadUsers(); // Сразу обновляем таблицу после добавления
+            }
+        }
+
+        private void button12_Click(object sender, EventArgs e)
+        {
+            if (dataGridView4.CurrentRow == null)
+            {
+                MessageBox.Show("Выберите пользователя для удаления!");
+                return;
+            }
+
+            int userId = Convert.ToInt32(dataGridView4.CurrentRow.Cells["UserID"].Value);
+
+            if (MessageBox.Show("Удалить выбранного пользователя?", "Подтверждение", MessageBoxButtons.YesNo) == DialogResult.Yes)
+            {
+                string connStr = @"Provider=Microsoft.ACE.OLEDB.12.0;Data Source=..\..\..\BD.accdb;";
+                using (OleDbConnection conn = new OleDbConnection(connStr))
+                {
+                    conn.Open();
+                    using (OleDbCommand cmd = new OleDbCommand("DELETE FROM [Users] WHERE UserID = ?", conn))
+                    {
+                        cmd.Parameters.AddWithValue("@p1", userId);
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+                LoadUsers();
             }
         }
     }
